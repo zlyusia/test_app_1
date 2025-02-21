@@ -79,13 +79,13 @@ abstract class AbstractClient<TContext extends Context, TError> {
 
   protected readonly logger: Logger;
 
-  protected readonly credentials: IStorage<Credentials>;
+  protected readonly storage: IStorage<Credentials>;
 
   protected constructor(public readonly context: TContext) {
-    this.credentials = createCredentialsStorage(context.storage, context.environment.name);
+    this.storage = createCredentialsStorage(context.storage, context.environment.name);
 
     this.logger = getLogger(this.constructor.name);
-    this.logger.setLevel(context.debug ? 'DEBUG' : 'SILENT');
+    this.logger.setLevel(context.debug ? 'DEBUG' : 'SILENT', false);
 
     this.urql = createClient({
       url: context.environment.backend,
@@ -191,7 +191,7 @@ export class PublicClient<TContext extends Context = Context> extends AbstractCl
         return AuthenticationError.from(result.reason).asResultAsync();
       })
       .map(async (tokens) => {
-        await this.credentials.set(tokens);
+        await this.storage.set(tokens);
         return new SessionClient(this);
       });
   }
@@ -234,7 +234,7 @@ export class PublicClient<TContext extends Context = Context> extends AbstractCl
    * @returns The session client if available.
    */
   resumeSession(): ResultAsync<SessionClient<TContext>, UnauthenticatedError> {
-    return ResultAsync.fromSafePromise(this.credentials.get()).andThen((credentials) => {
+    return ResultAsync.fromSafePromise(this.storage.get()).andThen((credentials) => {
       if (!credentials) {
         return new UnauthenticatedError('No credentials found').asResultAsync();
       }
@@ -309,7 +309,7 @@ class SessionClient<TContext extends Context = Context> extends AbstractClient<
    * @internal
    */
   getCredentials(): ResultAsync<Credentials | null, UnexpectedError> {
-    return ResultAsync.fromPromise(this.credentials.get(), (err) => UnexpectedError.from(err));
+    return ResultAsync.fromPromise(this.storage.get(), (err) => UnexpectedError.from(err));
   }
 
   /**
@@ -338,7 +338,7 @@ class SessionClient<TContext extends Context = Context> extends AbstractClient<
     return this.getAuthenticatedUser()
       .andThen(({ authenticationId }) => revokeAuthentication(this, { authenticationId }))
       .andTee(() =>
-        ResultAsync.fromPromise(this.credentials.reset(), (err) => UnexpectedError.from(err)),
+        ResultAsync.fromPromise(this.storage.reset(), (err) => UnexpectedError.from(err)),
       );
   }
 
@@ -378,7 +378,7 @@ class SessionClient<TContext extends Context = Context> extends AbstractClient<
         return AuthenticationError.from(result.reason).asResultAsync();
       })
       .map(async (tokens) => {
-        await this.credentials.set(tokens);
+        await this.storage.set(tokens);
         return new SessionClient(this.parent);
       });
   }
@@ -494,7 +494,7 @@ class SessionClient<TContext extends Context = Context> extends AbstractClient<
               switch (result.data.value.__typename) {
                 case 'AuthenticationTokens':
                   credentials = result.data?.value;
-                  await this.credentials.set(result.data?.value);
+                  await this.storage.set(result.data?.value);
                   break;
 
                 case 'ForbiddenError':
