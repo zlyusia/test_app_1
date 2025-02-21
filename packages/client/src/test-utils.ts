@@ -8,7 +8,12 @@ import type { Account, Transport, WalletClient } from 'viem';
 import { http, createWalletClient } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 
-import { GraphQLErrorCode, PublicClient, local, staging, testnet } from '.';
+import { schema } from '@lens-protocol/graphql/test-utils';
+import type { AnyVariables, TypedDocumentNode } from '@urql/core';
+import { validate } from 'graphql';
+import type { ValidationRule } from 'graphql/validation/ValidationContext';
+import { expect } from 'vitest';
+import { type ClientConfig, GraphQLErrorCode, PublicClient, local, staging, testnet } from '.';
 
 export const CHAIN = chains.testnet;
 export const TEST_ACCOUNT = evmAddress(import.meta.env.TEST_ACCOUNT);
@@ -31,10 +36,11 @@ export const wallet: WalletClient<Transport, chains.LensChain, Account> = create
 });
 export const TEST_SIGNER = evmAddress(wallet.account.address);
 
-export function createPublicClient() {
+export function createPublicClient(config: Partial<ClientConfig> = {}) {
   return PublicClient.create({
     environment,
     origin: 'http://example.com',
+    ...config,
   });
 }
 
@@ -106,4 +112,11 @@ export function uploadTextOnlyPostMetadata() {
 
 export function updateTextOnlyMetadata(uri: URI, metadata: TextOnlyMetadata) {
   return storageClient.updateJson(uri, metadata, signer, { acl });
+}
+
+export function assertTypedDocumentSatisfies<TResult, TVariables extends AnyVariables>(
+  document: TypedDocumentNode<TResult, TVariables>,
+  rules: ReadonlyArray<ValidationRule>,
+) {
+  expect(validate(schema, document, rules)).toEqual([]);
 }

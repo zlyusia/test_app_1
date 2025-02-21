@@ -1,11 +1,17 @@
-import { CurrentSessionQuery, HealthQuery, RefreshMutation, Role } from '@lens-protocol/graphql';
+import {
+  CurrentSessionQuery,
+  HealthQuery,
+  RefreshMutation,
+  Role,
+  UsernameFragment,
+  graphql,
+} from '@lens-protocol/graphql';
 import { url, assertErr, assertOk, signatureFrom } from '@lens-protocol/types';
-import { HttpResponse, graphql, passthrough } from 'msw';
+import * as msw from 'msw';
 import { setupServer } from 'msw/node';
-
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { currentSession } from './actions';
+import { currentSession, fetchAccount } from './actions';
 import { PublicClient } from './clients';
 import { GraphQLErrorCode, UnauthenticatedError, UnexpectedError } from './errors';
 import {
@@ -19,7 +25,7 @@ import {
 import { delay } from './utils';
 import { signMessageWith } from './viem';
 
-describe(`Given an instance of the ${PublicClient.name}`, () => {
+describe(`Given an instance of the '${PublicClient.name}'`, () => {
   const client = createPublicClient();
 
   describe('When authenticating via the low-level methods', () => {
@@ -129,10 +135,10 @@ describe(`Given an instance of the ${PublicClient.name}`, () => {
 
     describe('When a request fails with UNAUTHENTICATED extension code', () => {
       const server = setupServer(
-        graphql.query(
+        msw.graphql.query(
           CurrentSessionQuery,
           (_) =>
-            HttpResponse.json({
+            msw.HttpResponse.json({
               errors: [createGraphQLErrorObject(GraphQLErrorCode.UNAUTHENTICATED)],
             }),
           {
@@ -140,7 +146,7 @@ describe(`Given an instance of the ${PublicClient.name}`, () => {
           },
         ),
         // Pass through all other operations
-        graphql.operation(() => passthrough()),
+        msw.graphql.operation(() => msw.passthrough()),
       );
 
       beforeAll(() => {
@@ -173,18 +179,18 @@ describe(`Given an instance of the ${PublicClient.name}`, () => {
 
     describe('When a token refresh fails', () => {
       const server = setupServer(
-        graphql.query(CurrentSessionQuery, (_) =>
-          HttpResponse.json({
+        msw.graphql.query(CurrentSessionQuery, (_) =>
+          msw.HttpResponse.json({
             errors: [createGraphQLErrorObject(GraphQLErrorCode.UNAUTHENTICATED)],
           }),
         ),
-        graphql.mutation(RefreshMutation, (_) =>
-          HttpResponse.json({
+        msw.graphql.mutation(RefreshMutation, (_) =>
+          msw.HttpResponse.json({
             errors: [createGraphQLErrorObject(GraphQLErrorCode.BAD_USER_INPUT)],
           }),
         ),
         // Pass through all other operations
-        graphql.operation(() => passthrough()),
+        msw.graphql.operation(() => msw.passthrough()),
       );
 
       beforeAll(() => {
@@ -208,6 +214,40 @@ describe(`Given an instance of the ${PublicClient.name}`, () => {
         const result = await currentSession(authenticated.value);
         assertErr(result);
         expect(result.error).toBeInstanceOf(UnauthenticatedError);
+      });
+    });
+  });
+
+  describe('When some fragments are provided', () => {
+    it('Then it should replace them in any relevant query', async () => {
+      const BaseAccountFragment = graphql(
+        `fragment BaseAccount on Account {
+          test: address
+        }`,
+      );
+      const AccountFragment = graphql(
+        `fragment Account on Account {
+          ...BaseAccount 
+          username {
+            ...Username
+          }
+        }`,
+        [BaseAccountFragment, UsernameFragment],
+      );
+
+      const client = createPublicClient({
+        fragments: [AccountFragment],
+      });
+
+      const result = await fetchAccount(client, { address: TEST_ACCOUNT });
+
+      assertOk(result);
+
+      expect(result.value).toMatchObject({
+        test: TEST_ACCOUNT,
+        username: {
+          value: expect.any(String),
+        },
       });
     });
   });
