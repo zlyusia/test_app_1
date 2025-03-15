@@ -1,5 +1,5 @@
 import type { FragmentOf } from 'gql.tada';
-import { AccountFragment, PaginatedResultInfoFragment, ReferencedPostFragment } from './fragments';
+import { AccountFragment, PaginatedResultInfoFragment, PostFragment } from './fragments';
 import { type RequestOf, graphql } from './graphql';
 
 const FollowNotificationFragment = graphql(
@@ -31,10 +31,10 @@ const ReactionNotificationFragment = graphql(
       }
     }
     post {
-      ...ReferencedPost
+      ...Post
     }
   }`,
-  [AccountFragment, ReferencedPostFragment],
+  [AccountFragment, PostFragment],
 );
 export type ReactionNotification = FragmentOf<typeof ReactionNotificationFragment>;
 
@@ -43,10 +43,10 @@ const CommentNotificationFragment = graphql(
     __typename
     id
     comment {
-      ...ReferencedPost
+      ...Post
     }
   }`,
-  [ReferencedPostFragment],
+  [PostFragment],
 );
 export type CommentNotification = FragmentOf<typeof CommentNotificationFragment>;
 
@@ -70,10 +70,10 @@ const RepostNotificationFragment = graphql(
       ...NotificationAccountRepost
     }
     post {
-      ...ReferencedPost
+      ...Post
     }
   }`,
-  [NotificationAccountRepostFragment, ReferencedPostFragment],
+  [NotificationAccountRepostFragment, PostFragment],
 );
 export type RepostNotification = FragmentOf<typeof RepostNotificationFragment>;
 
@@ -82,10 +82,10 @@ const QuoteNotificationFragment = graphql(
     __typename
     id
     quote {
-      ...ReferencedPost
+      ...Post
     }
   }`,
-  [ReferencedPostFragment],
+  [PostFragment],
 );
 export type QuoteNotification = FragmentOf<typeof QuoteNotificationFragment>;
 
@@ -94,10 +94,10 @@ const MentionNotificationFragment = graphql(
     __typename
     id
     post {
-      ...ReferencedPost
+      ...Post
     }
   }`,
-  [ReferencedPostFragment],
+  [PostFragment],
 );
 export type MentionNotification = FragmentOf<typeof MentionNotificationFragment>;
 
